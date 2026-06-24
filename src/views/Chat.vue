@@ -119,17 +119,20 @@ const fetchAIResponse = (userMsg) => {
     { message: userMsg },
     (chunk) => {
       fullRes += chunk;
-      const lastMsg = messages.value[messages.value.length - 1];
-      if (lastMsg && lastMsg.role === "ai") {
-        lastMsg.content = fullRes;
-        //置底
-        scrollToBottom();
-      }
+      const lastIndex = messages.value.length - 1;
+      messages.value[lastIndex] = {
+        ...messages.value[lastIndex],
+        content: fullRes,
+      };
+      scrollToBottom();
     },
     () => {
-      //AI返回完成
+      const lastIndex = messages.value.length - 1;
+      messages.value[lastIndex] = {
+        ...messages.value[lastIndex],
+        content: fullRes,
+      };
       isStreaming.value = false;
-      //置底
       scrollToBottom();
     },
     (errMsg) => {
@@ -181,7 +184,7 @@ onMounted(() => {
 
 .chat-container {
   /* flex: 1; */
-  height: 650px;
+  flex: 1;
   overflow-y: auto;
   padding: 16px;
   padding-bottom: 0px important;

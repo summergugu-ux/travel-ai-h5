@@ -2,7 +2,7 @@
 import axios from "axios";
 //创建axios的实列
 const requsest = axios.create({
-  baseURL: "http://127.0.0.1:3300/api/travel",
+  baseURL: "https://travel-ai-server-production.up.railway.app/api/travel",
   timeout: 100000,
   headers: {
     "Content-Type": "application/json",
@@ -41,14 +41,17 @@ export async function fetchStream(url, data, onChunk, onComplete, onError) {
   //创建一个请求控制器
   const controller = new AbortController();
   try {
-    const response = await fetch(`http://127.0.0.1:3300/api/travel/${url}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
+    const response = await fetch(
+      `https://travel-ai-server-production.up.railway.app/api/travel/${url}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+        signal: controller.signal,
       },
-      body: JSON.stringify(data),
-      signal: controller.signal,
-    });
+    );
     //获得响应体的可读取器
     const reader = response.body.getReader();
     //将二进制数据解码为字符串
@@ -69,36 +72,35 @@ export async function fetchStream(url, data, onChunk, onComplete, onError) {
         console.log(line);
 
         try {
-          if (line.startsWith("data")) {
-            //截取前个
-            const jsonStr = line.substring(5);
-            //转成json对象
-            if (jsonStr.startsWith("[") && jsonStr.endsWith("]")) {
-              jsonStr = jsonStr.slice(1, -1);
-            }
+          if (line.startsWith("data:")) {
+            //截取data:后面的内容
+            const jsonStr = line
+              .substring(5)
+              .trim()
+              .replace(/^\[|\]$/g, "");
 
             const jsonData = JSON.parse(jsonStr);
 
             //判断类型、字符串解析
-
-            if (jsonData.type === "chunk") {
-              //返回出去
-              onChunk(jsonData.content);
-            } else if (jsonData.done) {
+            if (jsonData.done === true) {
               //完成
               onComplete(jsonData.data);
+            } else if (jsonData.type === "chunk") {
+              //返回出去
+              onChunk(jsonData.content);
             } else if (jsonData.error) {
               //错误
               onError(jsonData.error);
             }
           }
-        } catch (error) {
-          //错误
-          onError("流式数据解析异常");
+        } catch {
+          // 跳过解析失败的行
         }
       }
     }
     //手动关闭
     return controller.abort();
-  } catch (error) {}
+  } catch (error) {
+    onError(error.message);
+  }
 }
